@@ -1,0 +1,290 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Learner profile and aggregate progress preferences stored privately per user (no email or phone PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the learner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Display nickname shown in the learner workspace."
+        },
+        "learnerTrack": {
+          "type": "string",
+          "enum": [
+            "student_basic",
+            "student_exam",
+            "university",
+            "workplace_report",
+            "career_essay"
+          ],
+          "description": "Primary essay training track."
+        },
+        "goalStatement": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Short personal writing goal."
+        },
+        "essayCount": {
+          "type": "integer",
+          "description": "Total number of saved evaluated essays."
+        },
+        "avgScore": {
+          "type": "number",
+          "description": "Running average total score across evaluated essays (0-100)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "learnerTrack",
+        "goalStatement",
+        "essayCount",
+        "avgScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EssayRecord": {
+      "title": "EssayRecord",
+      "description": "A submitted essay draft together with structured multi-agent feedback and competency scores.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the essay author."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Prompt title or essay headline."
+        },
+        "track": {
+          "type": "string",
+          "enum": [
+            "student_basic",
+            "student_exam",
+            "university",
+            "workplace_report",
+            "career_essay"
+          ],
+          "description": "Selected essay training track."
+        },
+        "promptText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "description": "Essay topic prompt."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 12000,
+          "description": "Full Korean essay text submitted by the learner."
+        },
+        "charCount": {
+          "type": "integer",
+          "description": "Character count including spaces."
+        },
+        "overallScore": {
+          "type": "integer",
+          "description": "Composite score (0-100)."
+        },
+        "scores": {
+          "type": "object",
+          "description": "Map of 5 competency scores: logic, evidence, expression, persuasion, alignment."
+        },
+        "gradeLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "Human-readable Korean grade descriptor."
+        },
+        "strengths": {
+          "type": "array",
+          "description": "Bounded list (max 6) of top strengths."
+        },
+        "weaknesses": {
+          "type": "array",
+          "description": "Bounded list (max 6) of priority weaknesses."
+        },
+        "report": {
+          "type": "object",
+          "description": "Full multi-agent analysis payload (master summary, 4 agent reports, sentence rewrites, sample revision, next drill)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "track",
+        "promptText",
+        "content",
+        "charCount",
+        "overallScore",
+        "scores",
+        "gradeLabel",
+        "strengths",
+        "weaknesses",
+        "report",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TrainingDrill": {
+      "title": "TrainingDrill",
+      "description": "Targeted writing drill created from a weakness identified by the AI multi-agent system.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the learner."
+        },
+        "essayId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Originating essay document ID."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["logic", "evidence", "expression", "persuasion", "alignment"],
+          "description": "Competency area targeted by the drill."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Concise drill title."
+        },
+        "instruction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800,
+          "description": "Actionable practice exercise instruction."
+        },
+        "learnerNote": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Learner revision practice response."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "completed"],
+          "description": "Drill completion status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "category",
+        "title",
+        "instruction",
+        "learnerNote",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CoachMessage": {
+      "title": "CoachMessage",
+      "description": "Follow-up coaching Q&A message linked to a learner's saved essay.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the learner."
+        },
+        "essayId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Referenced essay ID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "description": "Speaker role."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "Message body."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["ownerId", "essayId", "role", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private learner profile document scoped strictly to the authenticated owner."
+    },
+    "/users/{userId}/essays/{essayId}": {
+      "schema": { "$ref": "#/entities/EssayRecord" },
+      "description": "Learner's submitted essays and structured multi-agent feedback reports."
+    },
+    "/users/{userId}/drills/{drillId}": {
+      "schema": { "$ref": "#/entities/TrainingDrill" },
+      "description": "Targeted revision drills generated from identified weaknesses."
+    },
+    "/users/{userId}/coachMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/CoachMessage" },
+      "description": "Multi-agent coaching follow-up Q&A history per learner."
+    }
+  }
+}

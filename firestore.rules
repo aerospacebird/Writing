@@ -1,0 +1,253 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTrack(track) {
+      return track is string && track in [
+        'student_basic',
+        'student_exam',
+        'university',
+        'workplace_report',
+        'career_essay'
+      ];
+    }
+
+    function isValidCompetency(cat) {
+      return cat is string && cat in ['logic', 'evidence', 'expression', 'persuasion', 'alignment'];
+    }
+
+    function isValidScore(val) {
+      return (val is int || val is float) && val >= 0 && val <= 100;
+    }
+
+    function isValidScoresMap(scores) {
+      return scores is map &&
+        scores.keys().hasAll(['logic', 'evidence', 'expression', 'persuasion', 'alignment']) &&
+        scores.keys().hasOnly(['logic', 'evidence', 'expression', 'persuasion', 'alignment']) &&
+        isValidScore(scores.logic) &&
+        isValidScore(scores.evidence) &&
+        isValidScore(scores.expression) &&
+        isValidScore(scores.persuasion) &&
+        isValidScore(scores.alignment);
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list &&
+        arr.size() <= maxLen &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 400));
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'learnerTrack', 'goalStatement', 'essayCount', 'avgScore', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'learnerTrack', 'goalStatement', 'essayCount', 'avgScore', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        isValidTrack(data.learnerTrack) &&
+        data.goalStatement is string && data.goalStatement.size() <= 200 &&
+        data.essayCount is int && data.essayCount >= 0 && data.essayCount <= 100000 &&
+        isValidScore(data.avgScore) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEssayRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'track', 'promptText', 'content', 'charCount',
+          'overallScore', 'scores', 'gradeLabel', 'strengths', 'weaknesses',
+          'report', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'title', 'track', 'promptText', 'content', 'charCount',
+          'overallScore', 'scores', 'gradeLabel', 'strengths', 'weaknesses',
+          'report', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        isValidTrack(data.track) &&
+        data.promptText is string && data.promptText.size() >= 1 && data.promptText.size() <= 1500 &&
+        data.content is string && data.content.size() >= 20 && data.content.size() <= 12000 &&
+        data.charCount is int && data.charCount >= 1 && data.charCount <= 15000 &&
+        data.overallScore is int && data.overallScore >= 0 && data.overallScore <= 100 &&
+        isValidScoresMap(data.scores) &&
+        data.gradeLabel is string && data.gradeLabel.size() >= 1 && data.gradeLabel.size() <= 30 &&
+        isValidStringList(data.strengths, 6) &&
+        isValidStringList(data.weaknesses, 6) &&
+        data.report is map &&
+        data.report.keys().hasAll(['masterSummary', 'agents', 'sentenceRewrites', 'sampleRevision', 'nextDrill']) &&
+        data.report.keys().hasOnly(['masterSummary', 'agents', 'sentenceRewrites', 'sampleRevision', 'nextDrill']) &&
+        data.report.masterSummary is string && data.report.masterSummary.size() <= 3000 &&
+        data.report.sampleRevision is string && data.report.sampleRevision.size() <= 4000 &&
+        data.report.agents is list && data.report.agents.size() <= 6 &&
+        data.report.sentenceRewrites is list && data.report.sentenceRewrites.size() <= 8 &&
+        data.report.nextDrill is map &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTrainingDrill(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'category', 'title', 'instruction', 'learnerNote', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'essayId', 'category', 'title', 'instruction', 'learnerNote', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        (!('essayId' in data) || isValidId(data.essayId)) &&
+        isValidCompetency(data.category) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.instruction is string && data.instruction.size() >= 1 && data.instruction.size() <= 800 &&
+        data.learnerNote is string && data.learnerNote.size() <= 2000 &&
+        data.status is string && data.status in ['pending', 'completed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCoachMessage(data, userId) {
+      return data.keys().hasAll(['ownerId', 'essayId', 'role', 'text', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'essayId', 'role', 'text', 'createdAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.essayId) &&
+        data.role is string && data.role in ['user', 'assistant'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 4000 &&
+        data.createdAt is timestamp;
+    }
+
+    // 4. User Profile Collection (Strictly Private Owner Scope)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().essayCount == 0 &&
+        incoming().avgScore == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'learnerTrack', 'goalStatement', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['essayCount', 'avgScore', 'updatedAt'])
+        );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // 5. Essays Subcollection
+      match /essays/{essayId} {
+        allow get: if isValidId(userId) && isValidId(essayId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) &&
+          isValidId(essayId) &&
+          isOwner(userId) &&
+          isValidEssayRecord(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId) &&
+          isValidId(essayId) &&
+          isOwner(userId) &&
+          isValidEssayRecord(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(essayId) && isOwner(userId);
+      }
+
+      // 6. Targeted Drills Subcollection
+      match /drills/{drillId} {
+        allow get: if isValidId(userId) && isValidId(drillId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) &&
+          isValidId(drillId) &&
+          isOwner(userId) &&
+          isValidTrainingDrill(incoming(), userId) &&
+          incoming().status == 'pending' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId) &&
+          isValidId(drillId) &&
+          isOwner(userId) &&
+          isValidTrainingDrill(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          existing().status != 'completed' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['learnerNote', 'status', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(drillId) && isOwner(userId);
+      }
+
+      // 7. Coach Q&A Messages Subcollection
+      match /coachMessages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) &&
+          isValidId(messageId) &&
+          isOwner(userId) &&
+          isValidCoachMessage(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+      }
+    }
+  }
+}

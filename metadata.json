@@ -1,0 +1,6 @@
+{
+  "name": "논리정원",
+  "description": "대한민국 모든 학생과 직장인을 위한 AI 멀티에이전트 논술·글쓰기 체계적 훈련 및 강약점 피드백 플랫폼",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
